@@ -1,49 +1,25 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { fadeInScale, microTransition, useReducedMotion } from '../../lib/motion.js'
 import { useAuth } from '../../context/auth.js'
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth()
-  const { pathname } = useLocation()
-  const isHome = pathname === '/'
   const [scrolled, setScrolled] = useState(false)
-  const [progress, setProgress] = useState(0)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef(null)
   const prefersReducedMotion = useReducedMotion()
 
-  // ── Scroll-linked reveal: the navbar unfolds proportionally to how far the
-  //    hero has been scrolled, so it slides down in sync with the scroll
-  //    instead of popping in at a fixed threshold. The denominator is the
-  //    hero's own height (#home-hero), capped by the page's actual scrollable
-  //    range — on tall monitors a short page otherwise never reaches one full
-  //    viewport of scroll and the navbar can never finish unfolding. ──
+  // ── The navbar is sticky and visible from the start on every page; scrolling
+  //    only adds a shadow to separate it from the content below. ──
   useEffect(() => {
-    const handler = () => {
-      const y = window.scrollY
-      setScrolled(y > 0)
-      const hero = document.getElementById('home-hero')
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
-      const denominator = Math.max(
-        1,
-        Math.min(hero ? hero.offsetHeight : window.innerHeight, maxScroll),
-      )
-      setProgress(Math.min(1, Math.max(0, y / denominator)))
-    }
+    const handler = () => setScrolled(window.scrollY > 0)
     handler()
     window.addEventListener('scroll', handler, { passive: true })
-    window.addEventListener('resize', handler, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', handler)
-      window.removeEventListener('resize', handler)
-    }
+    return () => window.removeEventListener('scroll', handler)
   }, [])
-
-  // On non-home pages the navbar is always fully visible.
-  const translateY = isHome ? `${(progress - 1) * 100}%` : '0%'
 
   // ── Close dropdown on outside click or Escape ──
   useEffect(() => {
@@ -101,10 +77,9 @@ export default function Navbar() {
 
   return (
     <nav
-      className={`fixed inset-x-0 top-0 z-50 will-change-transform transition-shadow duration-300 ${
+      className={`fixed inset-x-0 top-0 z-50 transition-shadow duration-300 ${
         scrolled ? 'shadow-lg shadow-black/20' : ''
       }`}
-      style={{ transform: `translateY(${translateY})` }}
     >
       <div className="relative bg-white/80 backdrop-blur-md">
         {/* Brand signature: 5-color gradient accent line along the bottom */}

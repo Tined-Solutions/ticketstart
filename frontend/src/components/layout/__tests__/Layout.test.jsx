@@ -48,6 +48,12 @@ describe('Layout', () => {
     expect(document.querySelector('main')).toBeTruthy()
   })
 
+  it.each(['/', '/events'])('reserves the fixed navbar height on %s', (path) => {
+    renderLayout(<div>content</div>, [path])
+
+    expect(document.querySelector('main')).toHaveClass('pt-14')
+  })
+
   it('renders children inside main', () => {
     renderLayout(<div data-testid="child">hello</div>)
 

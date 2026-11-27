@@ -182,14 +182,20 @@ describe('Navbar', () => {
     expect(nav).not.toHaveClass('shadow-lg')
   })
 
-  it('removes the scroll and resize listeners on unmount', () => {
+  it('is fully visible on the home page before any scroll (sticky from the start)', () => {
+    Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true })
+    renderNavbar()
+
+    const nav = screen.getByRole('navigation')
+    expect(nav.style.transform).not.toMatch(/translateY\(-/)
+  })
+
+  it('removes the scroll listener on unmount', () => {
     const removeListenerSpy = vi.spyOn(window, 'removeEventListener')
     const { unmount } = renderNavbar()
 
     unmount()
-    expect(removeListenerSpy).toHaveBeenCalledTimes(2)
     expect(removeListenerSpy).toHaveBeenCalledWith('scroll', expect.any(Function))
-    expect(removeListenerSpy).toHaveBeenCalledWith('resize', expect.any(Function))
 
     removeListenerSpy.mockRestore()
   })
