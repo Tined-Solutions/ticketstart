@@ -38,5 +38,20 @@ describe('Home', () => {
 
     const cta = screen.getByRole('link', { name: /ver catálogo de eventos/i })
     expect(cta).toHaveAttribute('href', '/events')
+    expect(cta).not.toHaveTextContent('→')
+  })
+
+  it('links "Crear mi evento" to a WhatsApp chat with the prefilled message, in a new tab', () => {
+    renderHome()
+
+    const cta = screen.getByRole('link', { name: /crear mi evento/i })
+    const url = new URL(cta.getAttribute('href'))
+
+    expect(url.origin).toBe('https://wa.me')
+    expect(url.searchParams.get('text')).toBe(
+      'Hola, quisiera tener más información sobre cómo puedo publicar mi evento en TicketStart',
+    )
+    expect(cta).toHaveAttribute('target', '_blank')
+    expect(cta).toHaveAttribute('rel', expect.stringContaining('noopener'))
   })
 })
