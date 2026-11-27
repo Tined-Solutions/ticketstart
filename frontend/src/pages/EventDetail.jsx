@@ -50,6 +50,12 @@ function DetailSkeleton() {
   )
 }
 
+// Purchases hold a single ticket type ("sector" in buyer-facing copy).
+const OTHER_TYPE_NOTICE = {
+  title: '¿Querés comprar entradas para otro sector?',
+  body: 'Para adquirir entradas de un sector diferente, finalizá esta compra y luego volvé a ingresar a TicketStart para seleccionar el otro sector.',
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────
 
 export default function EventDetail() {
@@ -66,6 +72,7 @@ export default function EventDetail() {
 
   const [selectedTicketTypeId, setSelectedTicketTypeId] = useState(null)
   const [quantities, setQuantities] = useState({})
+  const [showOtherTypeNotice, setShowOtherTypeNotice] = useState(false)
 
   // ─── Mobile carousel affordance ─────────────────────────────────────
   // The snap carousel fits two full cards per view, so nothing hints that
@@ -128,21 +135,29 @@ export default function EventDetail() {
     : ''
 
   const handleSelectTicketType = (ticketTypeId) => {
-    // Single ticket type per purchase: choosing a different type replaces the
-    // previous one entirely (its quantity resets to 1). Clicking the already
-    // chosen ticket keeps its quantity — cancelling is only possible via the
-    // decrement button down to 0.
+    // Single ticket type per purchase. Clicking the already chosen ticket keeps
+    // its quantity. While a purchase is in progress (a type with quantity > 0),
+    // choosing a different type does NOT replace it: a notice explains how to
+    // buy the other type, and the current selection stays untouched. The buyer
+    // can still switch by first decrementing the current type down to 0.
     if (selectedTicketTypeId === ticketTypeId) return
+    if (selectedTicketTypeId && (quantities[selectedTicketTypeId] || 0) > 0) {
+      setShowOtherTypeNotice(true)
+      return
+    }
+    setShowOtherTypeNotice(false)
     setSelectedTicketTypeId(ticketTypeId)
     setQuantities({ [ticketTypeId]: 1 })
   }
 
   const updateQuantity = (ticketTypeId, nextQuantity) => {
     if (nextQuantity <= 0) {
-      // Dropping to 0 cancels that ticket's selection.
+      // Dropping to 0 cancels that ticket's selection, so another type can be
+      // chosen freely and the notice no longer applies.
       setQuantities((prev) => ({ ...prev, [ticketTypeId]: 0 }))
       if (selectedTicketTypeId === ticketTypeId) {
         setSelectedTicketTypeId(null)
+        setShowOtherTypeNotice(false)
       }
       return
     }
@@ -362,6 +377,27 @@ export default function EventDetail() {
                     />
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Shown when the buyer tries to pick a second ticket type while a
+                purchase is in progress; the current selection is kept. */}
+            {showOtherTypeNotice && (
+              <div
+                role="alert"
+                className="mt-6 flex flex-col gap-3 rounded-xl border border-purpura-dark/25 bg-purpura/10 px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
+              >
+                <div className="text-sm text-text-1">
+                  <p className="font-semibold">{OTHER_TYPE_NOTICE.title}</p>
+                  <p className="mt-1 text-text-2">{OTHER_TYPE_NOTICE.body}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowOtherTypeNotice(false)}
+                  className="self-start whitespace-nowrap rounded-full border border-purpura-dark/30 bg-white/70 px-4 py-1.5 text-sm font-semibold text-purpura-dark transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-1 focus-visible:ring-offset-2"
+                >
+                  Entendido
+                </button>
               </div>
             )}
 

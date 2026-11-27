@@ -295,7 +295,7 @@ describe('EventDetail', () => {
     expect(reserveButton).toBeDisabled()
   })
 
-  it('replaces the previous selection when choosing a different ticket type (single type per purchase)', async () => {
+  it('explains how to buy another ticket type and keeps the current selection when choosing a different one', async () => {
     mockGet.mockResolvedValue({ data: mockEvent })
 
     renderWithQueryClient(<EventDetail />)
@@ -305,16 +305,49 @@ describe('EventDetail', () => {
     })
 
     await userEvent.click(screen.getByRole('radio', { name: /platea/i }))
+    const plateaRow = screen.getByRole('heading', { name: /platea/i }).closest('.ticket-type-row')
+    const [, increaseButton] = plateaRow.querySelectorAll('button')
+    await userEvent.click(increaseButton)
+
     await userEvent.click(screen.getByRole('radio', { name: /campo/i }))
 
-    // Platea is no longer selected: no leftover "elegida" chip, just the CTA.
-    const plateaRow = screen.getByRole('heading', { name: /platea/i }).closest('.ticket-type-row')
-    expect(plateaRow).not.toHaveTextContent(/elegid/i)
-    expect(plateaRow).toHaveTextContent(/elegir entrada/i)
+    const notice = screen.getByRole('alert')
+    expect(notice).toHaveTextContent('¿Querés comprar entradas para otro sector?')
+    expect(notice).toHaveTextContent(
+      'Para adquirir entradas de un sector diferente, finalizá esta compra y luego volvé a ingresar a TicketStart para seleccionar el otro sector'
+    )
 
-    // The summary reflects exactly the one active selection.
+    // The in-progress purchase is untouched: Platea stays chosen with its quantity.
+    expect(screen.getByRole('radio', { name: /platea/i })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /campo/i })).not.toBeChecked()
+    expect(plateaRow.querySelector('span[aria-live="polite"]')).toHaveTextContent('2')
+    expect(screen.getByText(/2 × platea/i)).toBeInTheDocument()
+    expect(screen.queryByText(/× campo/i)).toBeNull()
+
+    // Dismissing the notice still keeps the selection.
+    await userEvent.click(within(notice).getByRole('button', { name: /entendido/i }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText(/2 × platea/i)).toBeInTheDocument()
+  })
+
+  it('lets the buyer pick another ticket type without the notice once the current one is cleared', async () => {
+    mockGet.mockResolvedValue({ data: mockEvent })
+
+    renderWithQueryClient(<EventDetail />)
+
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: /platea/i })).toBeInTheDocument()
+    })
+
+    await userEvent.click(screen.getByRole('radio', { name: /platea/i }))
+    const plateaRow = screen.getByRole('heading', { name: /platea/i }).closest('.ticket-type-row')
+    const [decreaseButton] = plateaRow.querySelectorAll('button')
+    await userEvent.click(decreaseButton)
+
+    await userEvent.click(screen.getByRole('radio', { name: /campo/i }))
+
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByText(/1 × campo/i)).toBeInTheDocument()
-    expect(screen.queryByText(/× platea/i)).toBeNull()
   })
 
   it('deselects a ticket type when decrementing to zero', async () => {
