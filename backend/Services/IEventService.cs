@@ -167,6 +167,32 @@ public class CreateEventRequest
     public string Location { get; set; } = string.Empty;
     public string ImageUrl { get; set; } = string.Empty;
     public List<CreateTicketTypeRequest> TicketTypes { get; set; } = new();
+
+    /// <summary>Admission conditions; null means "no restrictions".</summary>
+    public AdmissionConditionsRequest? AdmissionConditions { get; set; }
+}
+
+/// <summary>
+/// Admission conditions sent when creating or updating an event. The defaults
+/// mean "no restrictions".
+/// </summary>
+public class AdmissionConditionsRequest
+{
+    public int? MinimumAge { get; set; }
+    public bool MinorsAllowed { get; set; } = true;
+    public bool MinorsMustBeAccompanied { get; set; }
+    public bool IdRequired { get; set; }
+    public string? OtherConditions { get; set; }
+}
+
+/// <summary>Admission conditions exposed to buyers on the event detail.</summary>
+public class AdmissionConditionsResponse
+{
+    public int? MinimumAge { get; set; }
+    public bool MinorsAllowed { get; set; } = true;
+    public bool MinorsMustBeAccompanied { get; set; }
+    public bool IdRequired { get; set; }
+    public string? OtherConditions { get; set; }
 }
 
 /// <summary>
@@ -194,6 +220,12 @@ public class UpdateEventRequest
     /// just because a text edit did not include it.
     /// </summary>
     public string? ImageUrl { get; set; }
+
+    /// <summary>
+    /// Admission conditions: null (omitted) preserves the current ones; a value
+    /// replaces them entirely.
+    /// </summary>
+    public AdmissionConditionsRequest? AdmissionConditions { get; set; }
 }
 
 /// <summary>
@@ -211,6 +243,9 @@ public class EventWithAvailability
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public List<TicketTypeWithAvailability> TicketTypes { get; set; } = new();
+
+    /// <summary>Admission conditions to show buyers before they purchase.</summary>
+    public AdmissionConditionsResponse AdmissionConditions { get; set; } = new();
 
     /// <summary>
     /// EA-007: approval status, serialized as "Pending"/"Approved"/"Rejected"

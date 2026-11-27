@@ -26,6 +26,14 @@ beforeEach(() => {
   mockReadImageDimensions.mockResolvedValue({ width: 1920, height: 1080 })
 })
 
+const NO_RESTRICTIONS = {
+  minimumAge: null,
+  minorsAllowed: true,
+  minorsMustBeAccompanied: false,
+  idRequired: false,
+  otherConditions: null,
+}
+
 function buildEvent(overrides = {}) {
   return {
     id: 'event-1',
@@ -362,6 +370,8 @@ describe('EventForm — create mode', () => {
       ],
       // No photo → imageUrl is the non-nullable empty string (EIM-004)
       imageUrl: '',
+      // Nothing ticked → no admission restrictions
+      admissionConditions: NO_RESTRICTIONS,
     })
     expect(mockOnSuccess).toHaveBeenCalledWith('new-event-id')
   })
@@ -995,6 +1005,131 @@ describe('EventForm — confirm before create (organizer)', () => {
   })
 })
 
+describe('EventForm — admission conditions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockPost.mockReset()
+    mockPut.mockReset()
+  })
+
+  it('places the admission conditions between the description and the image', () => {
+    render(<EventForm mode="create" />)
+
+    const description = screen.getByLabelText(/descripcion/i)
+    const conditions = screen.getByRole('group', { name: /condiciones de ingreso/i })
+    const image = screen.getByLabelText(/imagen del evento/i)
+
+    expect(description.compareDocumentPosition(conditions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(conditions.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('sends the ticked admission conditions when creating an event', async () => {
+    mockPost.mockResolvedValueOnce({ data: { id: 'new-event-id' } })
+    render(<EventForm mode="create" />)
+
+    fillBasicFieldsFire({ date: futureDateTimeLocal() })
+    fillTicketTypeFire()
+
+    // The age and free-text inputs only appear once their box is ticked.
+    expect(screen.queryByLabelText(/edad mínima \(años\)/i)).toBeNull()
+    fireEvent.click(screen.getByLabelText(/^edad mínima de ingreso/i))
+    fireEvent.change(screen.getByLabelText(/edad mínima \(años\)/i), { target: { value: '16' } })
+    fireEvent.click(screen.getByLabelText(/acompañados por un adulto/i))
+    fireEvent.click(screen.getByLabelText(/presentar dni/i))
+    fireEvent.click(screen.getByLabelText(/^otras condiciones/i))
+    fireEvent.change(screen.getByLabelText(/detalle de otras condiciones/i), {
+      target: { value: '  No se permite el ingreso con mascotas.  ' },
+    })
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /crear evento/i }))
+      await Promise.resolve()
+    })
+
+    expect(mockPost).toHaveBeenCalledWith(
+      '/events',
+      expect.objectContaining({
+        admissionConditions: {
+          minimumAge: 16,
+          minorsAllowed: true,
+          minorsMustBeAccompanied: true,
+          idRequired: true,
+          otherConditions: 'No se permite el ingreso con mascotas.',
+        },
+      })
+    )
+  })
+
+  it('makes "solo mayores de 18" exclude the minors companion option', async () => {
+    mockPost.mockResolvedValueOnce({ data: { id: 'new-event-id' } })
+    render(<EventForm mode="create" />)
+
+    fillBasicFieldsFire({ date: futureDateTimeLocal() })
+    fillTicketTypeFire()
+
+    const companion = screen.getByLabelText(/acompañados por un adulto/i)
+    fireEvent.click(companion)
+    expect(companion).toBeChecked()
+
+    fireEvent.click(screen.getByLabelText(/solo mayores de 18/i))
+    expect(companion).toBeDisabled()
+    expect(companion).not.toBeChecked()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /crear evento/i }))
+      await Promise.resolve()
+    })
+
+    expect(mockPost).toHaveBeenCalledWith(
+      '/events',
+      expect.objectContaining({
+        admissionConditions: { ...NO_RESTRICTIONS, minorsAllowed: false },
+      })
+    )
+  })
+
+  it('blocks submit when the minimum age is ticked but out of range', async () => {
+    render(<EventForm mode="create" />)
+
+    fillBasicFieldsFire({ date: futureDateTimeLocal() })
+    fillTicketTypeFire()
+    fireEvent.click(screen.getByLabelText(/^edad mínima de ingreso/i))
+    fireEvent.change(screen.getByLabelText(/edad mínima \(años\)/i), { target: { value: '0' } })
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /crear evento/i }))
+      await Promise.resolve()
+    })
+
+    expect(mockPost).not.toHaveBeenCalled()
+    expect(screen.getByText(/ingresá una edad entre 1 y 99/i)).toBeInTheDocument()
+  })
+
+  it('pre-fills the conditions in edit mode and sends them on save', async () => {
+    mockPut.mockResolvedValueOnce({ data: {} })
+    const event = buildEvent({
+      admissionConditions: { ...NO_RESTRICTIONS, minorsAllowed: false, minimumAge: 21, idRequired: true },
+    })
+    render(<EventForm mode="edit" initialData={event} />)
+
+    expect(screen.getByLabelText(/solo mayores de 18/i)).toBeChecked()
+    expect(screen.getByLabelText(/presentar dni/i)).toBeChecked()
+    expect(screen.getByLabelText(/edad mínima \(años\)/i)).toHaveValue(21)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /guardar cambios/i }))
+      await Promise.resolve()
+    })
+
+    expect(mockPut).toHaveBeenCalledWith(
+      '/events/event-1',
+      expect.objectContaining({
+        admissionConditions: { ...NO_RESTRICTIONS, minorsAllowed: false, minimumAge: 21, idRequired: true },
+      })
+    )
+  })
+})
+
 describe('EventForm — edit mode', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -1072,6 +1207,7 @@ describe('EventForm — edit mode', () => {
       // Regression: a plain text edit must send the current image so the
       // backend never wipes it (contract: null preserves, "" clears).
       imageUrl: 'https://example.com/rock.jpg',
+      admissionConditions: NO_RESTRICTIONS,
     })
     // Verify the date is a valid ISO string
     const dateArg = mockPut.mock.calls[0][1].date

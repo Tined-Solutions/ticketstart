@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TicketeraOnline.Api.Models;
+using TicketeraOnline.Api.Services;
 
 namespace TicketeraOnline.Api.Data;
 
@@ -53,6 +54,15 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Date).IsRequired();
             entity.Property(e => e.Location).IsRequired().HasMaxLength(500);
             entity.Property(e => e.ImageUrl).HasMaxLength(1000);
+            // Admission conditions: existing events default to "no restrictions".
+            // Sentinel true: EF omits a column from INSERT when it equals the
+            // sentinel. With the default sentinel (false) an explicit false would
+            // be dropped and the DB default (true) stored instead.
+            entity.Property(e => e.MinorsAllowed).HasDefaultValue(true).HasSentinel(true);
+            entity.Property(e => e.MinorsMustBeAccompanied).HasDefaultValue(false);
+            entity.Property(e => e.IdRequired).HasDefaultValue(false);
+            entity.Property(e => e.OtherAdmissionConditions)
+                .HasMaxLength(AdmissionConditionRules.OtherConditionsMaxLength);
             entity.Property(e => e.CreatedAt).IsRequired();
             entity.Property(e => e.UpdatedAt).IsRequired();
             // EA-001/D-3: required int column; EF scaffolds defaultValue 0 (=Pending)

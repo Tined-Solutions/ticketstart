@@ -330,6 +330,84 @@ describe('EventDetail', () => {
     expect(screen.getByText(/2 × platea/i)).toBeInTheDocument()
   })
 
+  it('shows the admission conditions in buyer-friendly language before the tickets', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        ...mockEvent,
+        admissionConditions: {
+          minimumAge: 16,
+          minorsAllowed: true,
+          minorsMustBeAccompanied: true,
+          idRequired: true,
+          otherConditions: 'No se permite el ingreso con mascotas.',
+        },
+      },
+    })
+
+    renderWithQueryClient(<EventDetail />)
+
+    const section = await screen.findByRole('region', { name: /condiciones de ingreso/i })
+    expect(section).toHaveTextContent('Edad mínima de ingreso: 16 años')
+    expect(section).toHaveTextContent('Los menores deben ingresar acompañados por un adulto')
+    expect(section).toHaveTextContent('Presentá tu DNI en el ingreso')
+    expect(section).toHaveTextContent('No se permite el ingreso con mascotas.')
+
+    const ticketsHeading = screen.getByRole('heading', { name: /^entradas$/i })
+    expect(section.compareDocumentPosition(ticketsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows "Solo mayores de 18 años" for adults-only events', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        ...mockEvent,
+        admissionConditions: {
+          minimumAge: null,
+          minorsAllowed: false,
+          minorsMustBeAccompanied: false,
+          idRequired: false,
+          otherConditions: null,
+        },
+      },
+    })
+
+    renderWithQueryClient(<EventDetail />)
+
+    const section = await screen.findByRole('region', { name: /condiciones de ingreso/i })
+    expect(section).toHaveTextContent('Solo mayores de 18 años')
+  })
+
+  it('omits the admission section when the event has no restrictions', async () => {
+    mockGet.mockResolvedValue({ data: mockEvent })
+
+    renderWithQueryClient(<EventDetail />)
+
+    await screen.findByRole('radio', { name: /platea/i })
+    expect(screen.queryByRole('region', { name: /condiciones de ingreso/i })).toBeNull()
+  })
+
+  it('carries the admission conditions into the checkout', async () => {
+    const admissionConditions = {
+      minimumAge: null,
+      minorsAllowed: true,
+      minorsMustBeAccompanied: false,
+      idRequired: true,
+      otherConditions: null,
+    }
+    mockGet.mockResolvedValue({ data: { ...mockEvent, admissionConditions } })
+
+    renderWithQueryClient(<EventDetail />)
+
+    await userEvent.click(await screen.findByRole('radio', { name: /platea/i }))
+    const reserve = screen.getByRole('button', { name: /reservar entradas/i })
+    await waitFor(() => expect(reserve).toBeEnabled())
+    await userEvent.click(reserve)
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/checkout',
+      expect.objectContaining({ state: expect.objectContaining({ admissionConditions }) })
+    )
+  })
+
   it('lets the buyer pick another ticket type without the notice once the current one is cleared', async () => {
     mockGet.mockResolvedValue({ data: mockEvent })
 

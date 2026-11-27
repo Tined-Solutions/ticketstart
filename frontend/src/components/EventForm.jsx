@@ -4,6 +4,12 @@ import { getErrorMessage } from '../lib/apiError.js'
 import { formatCurrency, toDateTimeLocalValue } from '../lib/format.js'
 import { prefersReducedMotion } from '../lib/motion.js'
 import ImageDropzone from './ui/ImageDropzone.jsx'
+import AdmissionConditionsFields from './AdmissionConditionsFields.jsx'
+import {
+  admissionFormErrors,
+  admissionFormStateFrom,
+  admissionPayloadFrom,
+} from '../lib/admissionConditions.js'
 import ImageCropPreviews from './ui/ImageCropPreviews.jsx'
 import DateTimePicker from './ui/DateTimePicker.jsx'
 import Modal from './Modal.jsx'
@@ -90,6 +96,9 @@ export default function EventForm({
     }
     return [emptyTicketType()]
   })
+  const [admission, setAdmission] = useState(() =>
+    admissionFormStateFrom(initialData?.admissionConditions)
+  )
   const [errors, setErrors] = useState({})
   // EIM-003/004: two-phase submit — '' | 'uploading' | 'saving'. The upload
   // happens BEFORE the event save and blocks it: a failed upload never reaches
@@ -150,6 +159,8 @@ export default function EventForm({
 
     const locationError = getLocationError(location)
     if (locationError) newErrors.location = locationError
+
+    Object.assign(newErrors, admissionFormErrors(admission))
 
     const ticketErrors = []
     let hasTicketError = false
@@ -214,6 +225,8 @@ export default function EventForm({
     if (validationErrors.name) selector = '#eventName'
     else if (validationErrors.date) selector = '#eventDate'
     else if (validationErrors.location) selector = '#eventLocation'
+    else if (validationErrors.minimumAge) selector = '#admissionMinimumAge'
+    else if (validationErrors.otherConditions) selector = '#admissionOtherConditions'
     else if (Array.isArray(validationErrors.ticketTypes)) {
       const index = validationErrors.ticketTypes.findIndex(
         (row) => row && Object.keys(row).length > 0
@@ -278,6 +291,7 @@ export default function EventForm({
       date: new Date(date).toISOString(),
       location: location.trim(),
       description: description.trim(),
+      admissionConditions: admissionPayloadFrom(admission),
       ticketTypes: ticketTypes.map((tt) => ({
         name: tt.name.trim(),
         price: Number(tt.price),
@@ -330,6 +344,7 @@ export default function EventForm({
           // EIM-004/005: a fresh upload wins; without one the CURRENT URL is
           // re-sent so a text-only edit never wipes the image (old ≠ new guard).
           imageUrl: uploadedUrl ?? (initialData?.imageUrl || ''),
+          admissionConditions: payload.admissionConditions,
         })
         setFeedback({ type: 'success', message: 'Evento actualizado correctamente' })
       }
@@ -500,6 +515,19 @@ export default function EventForm({
           }}
         />
       </div>
+
+      <AdmissionConditionsFields
+        value={admission}
+        onChange={(next) => {
+          setAdmission(next)
+          // Drop each error only once the new value satisfies its rule.
+          const nextErrors = admissionFormErrors(next)
+          clearFieldError('minimumAge', nextErrors.minimumAge)
+          clearFieldError('otherConditions', nextErrors.otherConditions)
+        }}
+        errors={errors}
+        disabled={submitting || readOnly}
+      />
 
       <div className="form-group">
         <label htmlFor="eventImage">Imagen del evento</label>

@@ -181,6 +181,25 @@ describe('Checkout', () => {
     ).toBeInTheDocument()
   })
 
+  it('reminds the buyer of the admission conditions before paying', () => {
+    mockLocationState.mockReturnValue({
+      ...cart,
+      admissionConditions: {
+        minimumAge: null,
+        minorsAllowed: false,
+        minorsMustBeAccompanied: false,
+        idRequired: true,
+        otherConditions: null,
+      },
+    })
+
+    renderWithQueryClient(<Checkout />)
+
+    const section = screen.getByRole('region', { name: /condiciones de ingreso/i })
+    expect(section).toHaveTextContent('Solo mayores de 18 años')
+    expect(section).toHaveTextContent('Presentá tu DNI en el ingreso')
+  })
+
   it('shows a validation error when DNI is missing', async () => {
     renderWithQueryClient(<Checkout />)
 

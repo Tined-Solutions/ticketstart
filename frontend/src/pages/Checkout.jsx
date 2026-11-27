@@ -10,6 +10,7 @@ import GlassCard from '../components/ui/GlassCard.jsx'
 import Button from '../components/Button.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import EventSummaryTicket from '../components/events/EventSummaryTicket.jsx'
+import AdmissionConditions from '../components/events/AdmissionConditions.jsx'
 import IdentityDocumentInput from '../components/ui/IdentityDocumentInput.jsx'
 import { validateDocument, cleanDocument, formatDocument } from '../utils/identityValidation.js'
 import { sanitizeName, isValidName } from '../utils/nameValidation.js'
@@ -570,19 +571,23 @@ export default function Checkout() {
           {/* Two-column layout: event summary on the left, purchaser form on the
               right. Stacks to one column on small screens. */}
 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
-          {/* Event summary — shared ticket component (same card in step 1 and step 2) */}
-          <EventSummaryTicket
-            event={{
-              name: cart.eventName,
-              imageUrl: cart.eventImageUrl,
-              date: cart.eventDate,
-              location: cart.eventLocation,
-            }}
-            selectionName={selection.name}
-            quantity={selection.quantity}
-            totalPrice={cart.totalPrice}
-            serviceFee={cart.serviceFee}
-          />
+          {/* Event summary — shared ticket component (same card in step 1 and step 2),
+              followed by the admission conditions so the buyer sees them before paying. */}
+          <div className="flex flex-col gap-4">
+            <EventSummaryTicket
+              event={{
+                name: cart.eventName,
+                imageUrl: cart.eventImageUrl,
+                date: cart.eventDate,
+                location: cart.eventLocation,
+              }}
+              selectionName={selection.name}
+              quantity={selection.quantity}
+              totalPrice={cart.totalPrice}
+              serviceFee={cart.serviceFee}
+            />
+            <AdmissionConditions conditions={cart.admissionConditions} compact />
+          </div>
 
           {/* Purchaser form */}
           <motion.div
@@ -826,19 +831,21 @@ export default function Checkout() {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:flex-1 lg:items-stretch">
           {/* Left column: event ticket — shared component, never stretched (self-start) */}
-          <EventSummaryTicket
-            className="lg:self-start"
-            event={{
-              name: cart.eventName,
-              imageUrl: cart.eventImageUrl,
-              date: cart.eventDate,
-              location: cart.eventLocation,
-            }}
-            selectionName={selection.name}
-            quantity={reservation.quantity}
-            totalPrice={cart.totalPrice}
-            serviceFee={cart.serviceFee}
-          />
+          <div className="flex flex-col gap-4 lg:self-start">
+            <EventSummaryTicket
+              event={{
+                name: cart.eventName,
+                imageUrl: cart.eventImageUrl,
+                date: cart.eventDate,
+                location: cart.eventLocation,
+              }}
+              selectionName={selection.name}
+              quantity={reservation.quantity}
+              totalPrice={cart.totalPrice}
+              serviceFee={cart.serviceFee}
+            />
+            <AdmissionConditions conditions={cart.admissionConditions} compact />
+          </div>
 
           {/* Right column: single glass card — countdown + purchaser data + actions */}
           <GlassCard className="flex flex-col p-5">

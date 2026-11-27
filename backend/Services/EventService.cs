@@ -80,6 +80,8 @@ public class EventService : IEventService
                 throw new ArgumentException("Ticket quantity must be greater than zero");
         }
 
+        var admissionConditions = AdmissionConditionRules.Normalize(request.AdmissionConditions);
+
         var now = _clock.GetUtcNow().UtcDateTime;
         var eventEntity = new Event
         {
@@ -96,6 +98,7 @@ public class EventService : IEventService
             // Status field, so no client input can override the initial status.
             Status = EventStatus.Pending
         };
+        AdmissionConditionRules.Apply(eventEntity, admissionConditions);
 
         // Create ticket types
         foreach (var ticketTypeRequest in request.TicketTypes)
@@ -690,6 +693,12 @@ public class EventService : IEventService
         if (request.Date <= _clock.GetUtcNow().UtcDateTime)
             throw new ArgumentException("Event date must be in the future", nameof(request.Date));
 
+        // Admission conditions: null (omitted) preserves the current ones.
+        // Validated before any mutation so an invalid request changes nothing.
+        var admissionConditions = request.AdmissionConditions == null
+            ? null
+            : AdmissionConditionRules.Normalize(request.AdmissionConditions);
+
         // Update event properties. ImageUrl is special: null (omitted) preserves
         // the existing image so a plain text edit never wipes it; "" clears it
         // explicitly; a value replaces it.
@@ -707,6 +716,10 @@ public class EventService : IEventService
         if (request.ImageUrl != null)
         {
             eventEntity.ImageUrl = request.ImageUrl;
+        }
+        if (admissionConditions != null)
+        {
+            AdmissionConditionRules.Apply(eventEntity, admissionConditions);
         }
         eventEntity.UpdatedAt = _clock.GetUtcNow().UtcDateTime;
 
@@ -1118,7 +1131,8 @@ public class EventService : IEventService
             CreatedAt = eventEntity.CreatedAt,
             UpdatedAt = eventEntity.UpdatedAt,
             Status = eventEntity.Status,
-            TicketTypes = ticketTypesWithAvailability
+            TicketTypes = ticketTypesWithAvailability,
+            AdmissionConditions = AdmissionConditionRules.ToResponse(eventEntity)
         });
     }
 }

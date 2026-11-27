@@ -10,6 +10,7 @@ import GlassCard from '../components/ui/GlassCard.jsx'
 import Skeleton from '../components/ui/Skeleton.jsx'
 import Button from '../components/Button.jsx'
 import TicketTypeTicket from '../components/events/TicketTypeTicket.jsx'
+import AdmissionConditions from '../components/events/AdmissionConditions.jsx'
 
 // Edge-fade masks for the mobile ticket carousel (full literals so the
 // Tailwind v4 scanner picks them up). Disabled on sm+ where the grid
@@ -187,6 +188,7 @@ export default function EventDetail() {
         eventDate: event.date,
         eventLocation: event.location,
         eventImageUrl: event.imageUrl,
+        admissionConditions: event.admissionConditions,
         selection: {
           ticketTypeId: selectedTicketType.id,
           name: selectedTicketType.name,
@@ -317,6 +319,12 @@ export default function EventDetail() {
           {event.description || 'Sin descripción'}
         </p>
       </section>
+
+      {/* Admission conditions: visible before choosing tickets (renders
+          nothing when the event has no restrictions). */}
+      <div className="px-4">
+        <AdmissionConditions conditions={event.admissionConditions} className="mb-10" />
+      </div>
 
       {/* Tickets section */}
       <section className="px-4 pb-12">
