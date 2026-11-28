@@ -29,3 +29,12 @@ frontend/dotnet-install.sh
 # SDD artifacts
 .atl/
 .codegraph/
+
+# Internal team context — kept locally, not part of the delivered repo
+.engram/
+.kiro/
+openspec/
+skills/
+AGENTS.md
+ticketstart-brand-decisions.md
+.mcp.json

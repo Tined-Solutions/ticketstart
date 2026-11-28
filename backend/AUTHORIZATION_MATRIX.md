@@ -1,6 +1,5 @@
 # Matriz de Autorización — Referencia Rápida
 
-> **Contrato canónico de comportamiento:** `openspec/specs/role-access/spec.md`.
 > Este archivo es una instantánea de referencia rápida. Ante cualquier discrepancia con el código, gana el código y se corrige este documento.
 > **Última actualización:** 2026-09-04.
 
