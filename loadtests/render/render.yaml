@@ -35,9 +35,10 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     autoDeployTrigger: "off"
-    dockerCommand: >-
-      sh -c 'export ConnectionStrings__DefaultConnection="Host=$DB_HOST;Port=$DB_PORT;Database=$DB_NAME;Username=$DB_USER;Password=$DB_PASSWORD;Maximum Pool Size=50;Timeout=15";
-      exec dotnet TicketeraOnline.Api.dll --urls http://0.0.0.0:${PORT:-10000}'
+    # Render keeps quotes literally when splitting dockerCommand, so the start
+    # script is passed base64-encoded (no spaces or quotes). Decoded, it builds
+    # ConnectionStrings__DefaultConnection from DB_* and execs the API.
+    dockerCommand: sh -c echo${IFS}ZXhwb3J0IENvbm5lY3Rpb25TdHJpbmdzX19EZWZhdWx0Q29ubmVjdGlvbj0iSG9zdD0kREJfSE9TVDtQb3J0PSREQl9QT1JUO0RhdGFiYXNlPSREQl9OQU1FO1VzZXJuYW1lPSREQl9VU0VSO1Bhc3N3b3JkPSREQl9QQVNTV09SRDtNYXhpbXVtIFBvb2wgU2l6ZT01MDtUaW1lb3V0PTE1IjsgZXhlYyBkb3RuZXQgVGlja2V0ZXJhT25saW5lLkFwaS5kbGwgLS11cmxzIGh0dHA6Ly8wLjAuMC4wOiR7UE9SVDotMTAwMDB9|base64${IFS}-d|sh
     envVars:
       - key: DB_HOST
         fromDatabase:
