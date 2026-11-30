@@ -505,7 +505,8 @@ public class MetricsConsolidationTests : IDisposable
         decimal unitPrice,
         int usedTickets = 0,
         int refundedTickets = 0,
-        decimal refundAmount = 0m)
+        decimal refundAmount = 0m,
+        decimal serviceFee = 0m)
     {
         var now = DateTime.UtcNow;
         var reservationId = Guid.NewGuid();
@@ -558,6 +559,7 @@ public class MetricsConsolidationTests : IDisposable
             ReservationId = reservationId,
             MercadoPagoId = $"mp-{Guid.NewGuid():N}",
             Amount = unitPrice * quantity,
+            ServiceFee = serviceFee,
             Status = refundedTickets >= quantity ? TransactionStatus.Refunded : TransactionStatus.Approved,
             CreatedAt = now.AddDays(-5),
             UpdatedAt = now.AddDays(-5)
@@ -625,6 +627,35 @@ public class MetricsConsolidationTests : IDisposable
 
         // Money view ordering: biggest net first.
         Assert.Equal(pastEvent.Id, metrics.Events[0].EventId);
+    }
+
+    /// <summary>
+    /// Admin metrics expose the service fee collected (Σ Transaction.ServiceFee)
+    /// apart from the ticket amounts, so the admin can see what buyers actually
+    /// paid. Charged/Net keep their ticket-only semantics; admin refunds never
+    /// return the fee, so it is not reduced by refunds.
+    /// </summary>
+    [Fact]
+    public async Task GetAdminMonetaryMetricsAsync_ExposesServiceFeeTotalsPerEvent()
+    {
+        var organizerId = Guid.NewGuid();
+        var eventA = SeedEvent(organizerId, "Fee Event A");
+        var eventB = SeedEvent(organizerId, "Fee Event B");
+        var ttA = SeedTicketType(eventA.Id, 100m);
+        var ttB = SeedTicketType(eventB.Id, 50m);
+        SeedConfirmedPurchase(eventA.Id, ttA.Id, quantity: 3, unitPrice: 100m,
+            refundedTickets: 1, refundAmount: 40m, serviceFee: 45m);   // 15% of 300
+        SeedConfirmedPurchase(eventB.Id, ttB.Id, quantity: 2, unitPrice: 50m, serviceFee: 15m);
+        await _context.SaveChangesAsync();
+        var service = new MetricsService(_context, _logger);
+
+        var metrics = await service.GetAdminMonetaryMetricsAsync(new AdminMetricsFilter());
+
+        Assert.Equal(60m, metrics.ServiceFee);
+        Assert.Equal(400m, metrics.Charged);   // ticket-only, unchanged
+        Assert.Equal(360m, metrics.Net);       // ticket-only, unchanged
+        Assert.Equal(45m, metrics.Events.Single(e => e.EventId == eventA.Id).ServiceFee);
+        Assert.Equal(15m, metrics.Events.Single(e => e.EventId == eventB.Id).ServiceFee);
     }
 
     [Fact]

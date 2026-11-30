@@ -111,7 +111,8 @@ public class AdminPurchaseService : IAdminPurchaseService
                 refundedQuantity,
                 refundsByRes.GetValueOrDefault(r.Id),
                 refundedQuantity >= r.Quantity,   // derived fully-refunded flag (APR-012)
-                linkedTickets == 0);
+                linkedTickets == 0,
+                tx?.ServiceFee ?? 0m);
         }).ToList();
 
         // APR-012: TotalRefunded = Σ Refunds.Amount across the event's reservations.

@@ -239,8 +239,9 @@ public class MetricsService : IMetricsService
 
         var eventIds = events.Select(e => e.Id).ToList();
 
-        // Charged money: Σ Transaction.Amount for Approved|Refunded transactions
-        // of Confirmed reservations, windowed by the charge date.
+        // Charged money: Σ Transaction.Amount (and, separately, Σ ServiceFee) for
+        // Approved|Refunded transactions of Confirmed reservations, windowed by
+        // the charge date.
         var chargedQuery = _context.Transactions
             .AsNoTracking()
             .Join(
@@ -249,7 +250,7 @@ public class MetricsService : IMetricsService
                     .Where(r => eventIds.Contains(r.EventId) && r.Status == ReservationStatus.Confirmed),
                 t => t.ReservationId,
                 r => r.Id,
-                (t, r) => new { r.EventId, t.Amount, t.Status, t.CreatedAt })
+                (t, r) => new { r.EventId, t.Amount, t.ServiceFee, t.Status, t.CreatedAt })
             .Where(x => x.Status == TransactionStatus.Approved || x.Status == TransactionStatus.Refunded);
 
         if (filter.From.HasValue)
@@ -267,7 +268,8 @@ public class MetricsService : IMetricsService
             .Select(g => new
             {
                 EventId = g.Key,
-                Charged = g.Sum(x => (decimal?)x.Amount) ?? 0m
+                Charged = g.Sum(x => (decimal?)x.Amount) ?? 0m,
+                ServiceFee = g.Sum(x => (decimal?)x.ServiceFee) ?? 0m
             })
             .ToListAsync();
 
@@ -348,7 +350,9 @@ public class MetricsService : IMetricsService
                     TicketsSold = tickets?.TicketsSold ?? 0,
                     Charged = chargedAmount,
                     Refunded = refundedAmount,
-                    Net = chargedAmount - refundedAmount
+                    Net = chargedAmount - refundedAmount,
+                    // Admin refunds never return the fee, so it is not netted.
+                    ServiceFee = charged?.ServiceFee ?? 0m
                 };
             })
             // Money view: biggest net first, ties by name for stable pagination.
@@ -361,6 +365,7 @@ public class MetricsService : IMetricsService
             Charged = rows.Sum(r => r.Charged),
             Refunded = rows.Sum(r => r.Refunded),
             Net = rows.Sum(r => r.Net),
+            ServiceFee = rows.Sum(r => r.ServiceFee),
             TicketsSold = rows.Sum(r => r.TicketsSold),
             RefundOperations = refundedAggregates.Sum(a => a.Operations),
             Events = rows
