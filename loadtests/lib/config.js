@@ -51,6 +51,19 @@ export const PROFILES = {
     ],
     gracefulRampDown: '30s',
   },
+  // A/B comparison of two configurations: three plateaus past the known
+  // breaking point (~60-70 users in session mode).
+  ab: {
+    executor: 'ramping-vus',
+    startVUs: 0,
+    stages: [
+      { duration: '30s', target: 50 }, { duration: '1m', target: 50 },
+      { duration: '30s', target: 100 }, { duration: '1m', target: 100 },
+      { duration: '30s', target: 150 }, { duration: '1m', target: 150 },
+      { duration: '30s', target: 0 },
+    ],
+    gracefulRampDown: '30s',
+  },
   // Sudden burst (e.g. tickets go on sale): 10 → 150 users in 10 seconds.
   spike: {
     executor: 'ramping-vus',
