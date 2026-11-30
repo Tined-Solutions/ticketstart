@@ -1,0 +1,67 @@
+# Temporary benchmark: the staging backend code running against Render Postgres
+# instead of Supabase, to compare both with the same k6 scripts.
+# Both services use the free plan in the same region as staging (virginia).
+# The database `k6-loadtest-db` (free) already exists in the workspace and is
+# NOT managed by this Blueprint. Delete everything after the benchmark.
+services:
+  # Copies the public schema + data from Supabase into the Render database.
+  - type: web
+    name: k6-db-loader
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: chore/k6-load-tests
+    rootDir: loadtests/render
+    dockerfilePath: ./Dockerfile
+    autoDeployTrigger: "off"
+    envVars:
+      - key: TARGET_URL
+        fromDatabase:
+          name: k6-loadtest-db
+          property: connectionString
+      - key: SOURCE_URL
+        sync: false
+
+  # Clone of the staging backend (same branch, Dockerfile and plan) wired to
+  # Render Postgres over the private network. Fake/placeholder secrets only:
+  # it cannot send email (Brevo placeholder) or charge (Mercado Pago placeholder).
+  - type: web
+    name: ticketstart-renderdb
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: staging
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    dockerCommand: >-
+      sh -c 'export ConnectionStrings__DefaultConnection="Host=$DB_HOST;Port=$DB_PORT;Database=$DB_NAME;Username=$DB_USER;Password=$DB_PASSWORD;Maximum Pool Size=50;Timeout=15";
+      exec dotnet TicketeraOnline.Api.dll --urls http://0.0.0.0:${PORT:-10000}'
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: k6-loadtest-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: k6-loadtest-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: k6-loadtest-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: k6-loadtest-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: k6-loadtest-db
+          property: password
+      - key: Jwt__SecretKey
+        generateValue: true
+      - key: Reservation__TokenSecretKey
+        generateValue: true
+      - key: QRCode__HmacSecretKey
+        generateValue: true
