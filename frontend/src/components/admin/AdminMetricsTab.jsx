@@ -7,6 +7,7 @@ import Badge from '../ui/Badge.jsx'
 import GlassCard from '../ui/GlassCard.jsx'
 import Skeleton from '../ui/Skeleton.jsx'
 import DateTimePicker from '../ui/DateTimePicker.jsx'
+import Switch from '../ui/Switch.jsx'
 
 const EVENTS_PER_PAGE = 10
 
@@ -40,6 +41,16 @@ function endOfDayIso(localDate) {
   return localDate ? new Date(`${localDate}T23:59:59.999`).toISOString() : undefined
 }
 
+/**
+ * What buyers actually paid: the API keeps ticket-only `charged`/`net` and the
+ * collected `serviceFee` apart; the admin sees both added together. Refunds
+ * never return the fee, so `refunded` stays as is.
+ */
+function withServiceFee(item) {
+  const fee = item.serviceFee ?? 0
+  return { ...item, charged: item.charged + fee, net: item.net + fee }
+}
+
 export default function AdminMetricsTab() {
   const defaults = useMemo(defaultRange, [])
   const [fromDate, setFromDate] = useState(defaults.from)
@@ -49,6 +60,8 @@ export default function AdminMetricsTab() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [page, setPage] = useState(1)
+  // Default view: what buyers paid (tickets + service fee). Off: ticket-only amounts.
+  const [includeServiceFee, setIncludeServiceFee] = useState(true)
 
   const load = useCallback(
     async (signal) => {
@@ -112,15 +125,19 @@ export default function AdminMetricsTab() {
     )
   }
 
-  const totals = data ?? {
-    charged: 0,
-    refunded: 0,
-    net: 0,
-    ticketsSold: 0,
-    refundOperations: 0,
-    events: [],
-  }
-  const events = totals.events ?? []
+  const display = includeServiceFee ? withServiceFee : (item) => item
+  const totals = display(
+    data ?? {
+      charged: 0,
+      refunded: 0,
+      net: 0,
+      serviceFee: 0,
+      ticketsSold: 0,
+      refundOperations: 0,
+      events: [],
+    }
+  )
+  const events = (totals.events ?? []).map(display)
 
   const totalPages = Math.max(1, Math.ceil(events.length / EVENTS_PER_PAGE))
   const safePage = Math.min(Math.max(1, page), totalPages)
@@ -205,7 +222,9 @@ export default function AdminMetricsTab() {
           <p className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-text-1">
             {formatCurrency(totals.charged)}
           </p>
-          <p className="mt-1 text-xs text-text-muted">Total bruto cobrado</p>
+          <p className="mt-1 text-xs text-text-muted">
+            {includeServiceFee ? 'Incluye cargo por servicio' : 'Solo entradas'}
+          </p>
         </GlassCard>
 
         <GlassCard className="p-5">
@@ -241,8 +260,14 @@ export default function AdminMetricsTab() {
 
       {/* ── Per-event net table ─────────────────────────────────────── */}
       <div className="rounded-xl border border-glass-border bg-surface shadow-sm overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 border-b border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-border">
           <h3 className="font-display text-sm font-semibold text-text-1">Detalle por evento</h3>
+          <Switch
+            id="metrics-service-fee"
+            checked={includeServiceFee}
+            onChange={setIncludeServiceFee}
+            label="Incluir cargo por servicio"
+          />
         </div>
 
         {events.length === 0 ? (

@@ -685,5 +685,24 @@ public class AdminPurchaseServiceTests : IDisposable
         Assert.False(row.LinkUnverified);
     }
 
+    [Fact]
+    public async Task GetPurchasesAsync_ExposesServiceFeeApartFromTicketAmount()
+    {
+        // Arrange: 2 tickets × 100 with a 15% service fee stored on the transaction.
+        var (eventId, reservationId, _, mpId) = await SeedConfirmedPurchase(quantity: 2);
+        var tx = await _context.Transactions.SingleAsync(t => t.MercadoPagoId == mpId);
+        tx.ServiceFee = 30m;
+        await _context.SaveChangesAsync();
+
+        // Act
+        var response = await _service.GetPurchasesAsync(eventId);
+
+        // Assert: Amount stays ticket-only (refund dialog derives the unit price
+        // from it); the fee comes apart so the admin can see what the buyer paid.
+        var row = response.Purchases.Single(p => p.ReservationId == reservationId);
+        Assert.Equal(200m, row.Amount);
+        Assert.Equal(30m, row.ServiceFee);
+    }
+
     #endregion
 }

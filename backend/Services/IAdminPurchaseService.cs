@@ -60,7 +60,9 @@ public record AdminPurchasesResponse(
 /// for the reservation, and <see cref="Refunded"/> is derived as fully refunded
 /// (RefundedQuantity &gt;= Quantity). <see cref="LinkUnverified"/> is true when no
 /// ticket of the purchase could be linked to its reservation (legacy backfill
-/// leftovers, APR-009).
+/// leftovers, APR-009). <see cref="Amount"/> is ticket-only (the refund cap and
+/// unit price derive from it); <see cref="ServiceFee"/> is the fee the buyer paid
+/// on top (Transaction.ServiceFee), so Amount + ServiceFee is what the buyer paid.
 /// </summary>
 public record AdminPurchaseRow(
     Guid ReservationId,
@@ -73,4 +75,5 @@ public record AdminPurchaseRow(
     int RefundedQuantity,
     decimal RefundedAmount,
     bool Refunded,
-    bool LinkUnverified);
+    bool LinkUnverified,
+    decimal ServiceFee = 0m);
