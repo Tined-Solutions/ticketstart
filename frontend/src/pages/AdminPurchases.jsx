@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom'
 import apiClient from '../api/client.js'
 import { getErrorMessage } from '../lib/apiError.js'
 import { formatCurrency } from '../lib/format.js'
+import Switch from '../components/ui/Switch.jsx'
 import GlassCard from '../components/ui/GlassCard.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/Button.jsx'
@@ -233,6 +234,8 @@ export default function AdminPurchases() {
   const [refundTarget, setRefundTarget] = useState(null)
   const [refundError, setRefundError] = useState('')
   const [search, setSearch] = useState('')
+  // Default view: what buyers paid (tickets + service fee). Off: ticket-only amounts.
+  const [includeServiceFee, setIncludeServiceFee] = useState(true)
 
   const queryKey = ['admin', 'purchases', id]
 
@@ -274,7 +277,10 @@ export default function AdminPurchases() {
 
   // APR-016: display-only derivations — NEVER mutate purchase.amount (the refund
   // dialog derives unitPriceCents/capCents from it). Y comes from the payload verbatim.
-  const totalAmount = data?.purchases?.reduce((sum, purchase) => sum + purchase.amount, 0) ?? 0
+  // The service fee is added on display only; refunds never return it.
+  const feeOf = (purchase) => (includeServiceFee ? purchase.serviceFee ?? 0 : 0)
+  const totalAmount =
+    data?.purchases?.reduce((sum, purchase) => sum + purchase.amount + feeOf(purchase), 0) ?? 0
   const netAmount = data ? totalAmount - data.totalRefunded : 0
 
   // Client-side smart search: compact a row when the free-text term matches the
@@ -370,7 +376,7 @@ export default function AdminPurchases() {
       {data && !isLoading && !isError && (
         <GlassCard className="p-6">
           {data.purchases.length > 0 && (
-            <div className="mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <label htmlFor="purchase-search" className="sr-only">
                 Buscar compras
               </label>
@@ -382,6 +388,12 @@ export default function AdminPurchases() {
                 placeholder="Buscar por comprador o DNI…"
                 aria-label="Buscar compras"
                 className="w-full sm:w-72 bg-white/60 border border-gris-oscuro/15 rounded-lg px-3 py-2 text-sm text-gris-oscuro placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-1 focus:border-transparent"
+              />
+              <Switch
+                id="purchases-service-fee"
+                checked={includeServiceFee}
+                onChange={setIncludeServiceFee}
+                label="Incluir cargo por servicio"
               />
             </div>
           )}
@@ -420,7 +432,7 @@ export default function AdminPurchases() {
                         <td className="py-3.5 px-4 text-text-2 align-middle" data-label="DNI">{purchase.purchaserDni}</td>
                         <td className="py-3.5 px-4 text-text-2 align-middle" data-label="Tipo">{purchase.ticketType}</td>
                         <td className="py-3.5 px-4 text-text-2 align-middle" data-label="Cantidad">{purchase.quantity}</td>
-                        <td className="py-3.5 px-4 text-text-2 align-middle" data-label="Monto">{formatCurrency(purchase.refundedQuantity > 0 ? purchase.amount - purchase.refundedAmount : purchase.amount)}</td>
+                        <td className="py-3.5 px-4 text-text-2 align-middle" data-label="Monto">{formatCurrency((purchase.refundedQuantity > 0 ? purchase.amount - purchase.refundedAmount : purchase.amount) + feeOf(purchase))}</td>
                         <td className="py-3.5 px-4 text-text-2 align-middle" data-label="Fecha">{formatDate(purchase.purchasedAt)}</td>
                         <td className="py-3.5 px-4 align-middle" data-label="Estado">
                           <Badge variant={badge.variant}>{badge.label}</Badge>

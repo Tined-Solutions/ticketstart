@@ -157,4 +157,71 @@ describe('AdminMetricsTab', () => {
     expect(screen.getByRole('button', { name: /página anterior/i })).toBeEnabled()
     expect(screen.getByRole('button', { name: /página siguiente/i })).toBeDisabled()
   })
+
+  it('shows what buyers paid: charged and net include the service fee', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        ...metricsResponse,
+        serviceFee: 222000,
+        events: [
+          { ...metricsResponse.events[0], serviceFee: 68400 },
+          { ...metricsResponse.events[1], serviceFee: 17100 },
+        ],
+      },
+    })
+
+    render(<AdminMetricsTab />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Neto percibido')).toBeInTheDocument()
+    })
+
+    // KPIs: net 1.245.300 + 222.000, charged 1.480.000 + 222.000; refunds unchanged.
+    expect(screen.getByText('$ 1.467.300')).toBeInTheDocument()
+    expect(screen.getByText('$ 1.702.000')).toBeInTheDocument()
+    expect(screen.getByText('$ 234.700')).toBeInTheDocument()
+
+    // Row: charged 456.000 + 68.400, net 420.000 + 68.400.
+    const row = screen.getByText('Festival Cordillera').closest('tr')
+    expect(within(row).getByText('$ 524.400')).toBeInTheDocument()
+    expect(within(row).getByText('$ 488.400')).toBeInTheDocument()
+    expect(within(row).getByText('$ 36.000')).toBeInTheDocument()
+  })
+
+  it('switches between amounts with and without the service fee', async () => {
+    const user = userEvent.setup()
+    mockGet.mockResolvedValue({
+      data: {
+        ...metricsResponse,
+        serviceFee: 222000,
+        events: [
+          { ...metricsResponse.events[0], serviceFee: 68400 },
+          { ...metricsResponse.events[1], serviceFee: 17100 },
+        ],
+      },
+    })
+
+    render(<AdminMetricsTab />)
+
+    const toggle = await screen.findByRole('switch', { name: /incluir cargo por servicio/i })
+    expect(toggle).toBeChecked()
+    expect(screen.getByText('$ 1.467.300')).toBeInTheDocument()
+
+    await user.click(toggle)
+
+    // Ticket-only view: the API's raw charged/net.
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText('$ 1.245.300')).toBeInTheDocument()
+    expect(screen.getByText('$ 1.480.000')).toBeInTheDocument()
+    expect(screen.queryByText('$ 1.467.300')).not.toBeInTheDocument()
+    const row = screen.getByText('Festival Cordillera').closest('tr')
+    expect(within(row).getByText('$ 456.000')).toBeInTheDocument()
+    expect(within(row).getByText('$ 420.000')).toBeInTheDocument()
+    // No refetch: both views come from the same response.
+    expect(mockGet).toHaveBeenCalledTimes(1)
+
+    await user.click(toggle)
+    expect(toggle).toBeChecked()
+    expect(screen.getByText('$ 1.467.300')).toBeInTheDocument()
+  })
 })

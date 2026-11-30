@@ -216,13 +216,12 @@ ticketera-online/
 │   ├── Authorization/          # Custom policies + handlers
 │   ├── Migrations/             # EF Core migrations
 │   └── Tests/                  # xUnit + FsCheck property tests
-├── frontend/                   # React 19 + Vite SPA
-│   └── src/
-│       ├── pages/              # Route-level components
-│       ├── components/         # Reusable UI (Button, Modal, FormField, etc.)
-│       ├── context/            # Auth + Toast providers
-│       └── api/                # Axios client
-└── openspec/                   # SDD artifacts (proposal, specs, design, tasks)
+└── frontend/                   # React 19 + Vite SPA
+    └── src/
+        ├── pages/              # Route-level components
+        ├── components/         # Reusable UI (Button, Modal, FormField, etc.)
+        ├── context/            # Auth + Toast providers
+        └── api/                # Axios client
 ```
 
 ## Features

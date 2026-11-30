@@ -79,6 +79,13 @@ public class AdminMonetaryMetrics
     public decimal Charged { get; set; }
     public decimal Refunded { get; set; }
     public decimal Net { get; set; }
+
+    /// <summary>
+    /// Service fee collected from buyers (Σ Transaction.ServiceFee), kept apart
+    /// from the ticket-only Charged/Net. Charged + ServiceFee is what buyers paid.
+    /// </summary>
+    public decimal ServiceFee { get; set; }
+
     public int TicketsSold { get; set; }
     public int RefundOperations { get; set; }
     public IReadOnlyList<AdminEventMonetaryMetrics> Events { get; set; } = Array.Empty<AdminEventMonetaryMetrics>();
@@ -98,4 +105,7 @@ public class AdminEventMonetaryMetrics
     public decimal Charged { get; set; }
     public decimal Refunded { get; set; }
     public decimal Net { get; set; }
+
+    /// <summary>Service fee collected for this event (Σ Transaction.ServiceFee).</summary>
+    public decimal ServiceFee { get; set; }
 }

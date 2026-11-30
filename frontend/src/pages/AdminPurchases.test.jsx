@@ -619,3 +619,49 @@ describe('AdminPurchases — net amount (APR-016)', () => {
     })
   })
 })
+
+describe('AdminPurchases — service fee switch', () => {
+  // Fixture fees: 30 on res-1, 20 on res-2 (the fee is never refunded).
+  const withFees = {
+    ...mockPurchases,
+    purchases: [
+      { ...mockPurchases.purchases[0], serviceFee: 30 },
+      { ...mockPurchases.purchases[1], serviceFee: 20 },
+    ],
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGet.mockReset()
+    mockEventId = 'event-1'
+    useAuth.mockReturnValue({ user: null, isAuthenticated: false })
+    useTheme.mockReturnValue({ theme: 'dark', setTheme: vi.fn(), toggle: vi.fn() })
+    mockGet.mockResolvedValue({ data: withFees })
+  })
+
+  it('shows what buyers paid by default and ticket-only amounts when switched off', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    const toggle = await screen.findByRole('switch', { name: /incluir cargo por servicio/i })
+    expect(toggle).toBeChecked()
+
+    // With fee: Total 350 + 50, Reembolsado unchanged, Neto 400 − 150.
+    expect(within(screen.getByTestId('stat-total')).getByText('$ 400')).toBeInTheDocument()
+    expect(within(screen.getByTestId('stat-reembolsado')).getByText('$ 150')).toBeInTheDocument()
+    expect(within(screen.getByTestId('stat-neto')).getByText('$ 250')).toBeInTheDocument()
+    // Rows: 200 + 30; fully refunded 150 − 150 + 20 (fee kept).
+    const row1 = screen.getByText('juan.perez@gmail.com').closest('tr')
+    const row2 = screen.getByText('maria@test.com').closest('tr')
+    expect(within(row1).getByText('$ 230')).toBeInTheDocument()
+    expect(within(row2).getByText('$ 20')).toBeInTheDocument()
+
+    await user.click(toggle)
+
+    expect(toggle).not.toBeChecked()
+    expect(within(screen.getByTestId('stat-total')).getByText('$ 350')).toBeInTheDocument()
+    expect(within(screen.getByTestId('stat-neto')).getByText('$ 200')).toBeInTheDocument()
+    expect(within(row1).getByText('$ 200')).toBeInTheDocument()
+    expect(within(row2).getByText('$ 0')).toBeInTheDocument()
+  })
+})

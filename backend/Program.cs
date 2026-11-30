@@ -80,6 +80,16 @@ if (serviceFeePercentage < 0 || serviceFeePercentage > 100)
     throw new InvalidOperationException("ServiceFee:Percentage must be between 0 and 100");
 builder.Services.Configure<ServiceFeeOptions>(serviceFeeSection);
 
+// Platform commission deducted from organizer revenue (organizers only see the
+// net payout). REQUIRED section (fail fast) so it can never silently be 0.
+var commissionSection = builder.Configuration.GetSection(PlatformCommissionOptions.SectionName);
+if (!commissionSection.Exists())
+    throw new InvalidOperationException("PlatformCommission configuration section is required");
+var commissionPercentage = commissionSection.GetValue<decimal>(nameof(PlatformCommissionOptions.Percentage));
+if (commissionPercentage < 0 || commissionPercentage > 100)
+    throw new InvalidOperationException("PlatformCommission:Percentage must be between 0 and 100");
+builder.Services.Configure<PlatformCommissionOptions>(commissionSection);
+
 // Single shared clock (ADR-3): services read "now" exclusively through the
 // injected TimeProvider so tests can freeze/advance time with FakeTimeProvider.
 // TimeProvider.System.GetUtcNow() is DateTime.UtcNow semantically.
