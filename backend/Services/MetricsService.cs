@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using TicketeraOnline.Api.Data;
 using TicketeraOnline.Api.Models;
 
@@ -12,11 +13,20 @@ public class MetricsService : IMetricsService
 {
     private readonly ApplicationDbContext _context;
     private readonly ILogger<MetricsService> _logger;
+    private readonly PlatformCommissionOptions _commission;
 
-    public MetricsService(ApplicationDbContext context, ILogger<MetricsService> logger)
+    /// <param name="commissionOptions">
+    /// Platform commission deducted from organizer revenue. Optional only so unit
+    /// tests can omit it (0%); production registration is fail-fast in Program.cs.
+    /// </param>
+    public MetricsService(
+        ApplicationDbContext context,
+        ILogger<MetricsService> logger,
+        IOptions<PlatformCommissionOptions>? commissionOptions = null)
     {
         _context = context;
         _logger = logger;
+        _commission = commissionOptions?.Value ?? new PlatformCommissionOptions();
     }
 
     /// <summary>
@@ -171,7 +181,9 @@ public class MetricsService : IMetricsService
 
             // APR-017: money-based revenue — charged minus recorded refunds
             // (missing aggregate → 0). Never derived from TicketType.Price.
-            var totalRevenue = (charged?.Charged ?? 0m) - (refunded?.Refunded ?? 0m);
+            // The organizer sees its net payout: the platform commission is deducted.
+            var totalRevenue = _commission.NetPayout(
+                (charged?.Charged ?? 0m) - (refunded?.Refunded ?? 0m));
 
             return new EventMetrics
             {
@@ -198,8 +210,9 @@ public class MetricsService : IMetricsService
     /// Calculates admin-wide monetary metrics across ALL events (APR-017
     /// money-based semantics): Σ charged − Σ refunded, windowed by charge /
     /// refund / ticket-creation dates and optionally filtered by event
-    /// lifecycle. Uses the exact same filters as GetOrganizerMetricsAsync so
-    /// the admin figure equals the organizer revenue for the same window.
+    /// lifecycle. Uses the exact same filters as GetOrganizerMetricsAsync; the
+    /// admin figure is gross (before the platform commission), while the
+    /// organizer revenue is the net payout after it.
     /// </summary>
     public async Task<AdminMonetaryMetrics> GetAdminMonetaryMetricsAsync(AdminMetricsFilter filter)
     {
@@ -400,7 +413,8 @@ public class MetricsService : IMetricsService
                 (rf, r) => rf)
             .SumAsync(rf => (decimal?)rf.Amount) ?? 0m;
 
-        var totalRevenue = charged - refunded;
+        // Organizer net payout: platform commission deducted.
+        var totalRevenue = _commission.NetPayout(charged - refunded);
 
         // Tickets scanned: tickets marked as used
         var ticketsScanned = await _context.Tickets

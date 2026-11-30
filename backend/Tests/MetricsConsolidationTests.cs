@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 using TicketeraOnline.Api.Data;
 using TicketeraOnline.Api.Models;
@@ -397,6 +398,39 @@ public class MetricsConsolidationTests : IDisposable
         Assert.Equal(2, metrics.Count);
         Assert.Equal(60m, metrics.Single(m => m.EventId == eventA.Id).TotalRevenue);
         Assert.Equal(0m, metrics.Single(m => m.EventId == eventB.Id).TotalRevenue);
+    }
+
+    /// <summary>
+    /// Organizer revenue is the organizer's net payout: charged − refunded minus
+    /// the platform commission (configured percentage). Only the net is exposed.
+    /// </summary>
+    [Fact]
+    public async Task GetOrganizerMetricsAsync_DeductsPlatformCommission()
+    {
+        var organizerId = Guid.NewGuid();
+        var eventEntity = SeedEvent(organizerId, "Commission Event");
+        var tt = SeedTicketType(eventEntity.Id, unitPrice: 100m);
+        SeedConfirmedPurchase(eventEntity.Id, tt.Id, quantity: 3, unitPrice: 100m,
+            refundedTickets: 1, refundAmount: 50m);   // charged 300 − refunded 50 = 250
+        await _context.SaveChangesAsync();
+
+        var metricsService = new MetricsService(_context, _logger,
+            Options.Create(new PlatformCommissionOptions { Percentage = 5m }));
+
+        var metric = Assert.Single(await metricsService.GetOrganizerMetricsAsync(organizerId));
+        var single = await metricsService.GetEventMetricsAsync(eventEntity.Id);
+
+        Assert.Equal(237.50m, metric.TotalRevenue);   // 250 − 12.50
+        Assert.Equal(237.50m, single!.TotalRevenue);
+    }
+
+    [Theory]
+    [InlineData(250, 5, 237.50)]
+    [InlineData(333.33, 5, 316.66)]   // commission 16.6665 → 16.67 (away from zero)
+    [InlineData(100, 0, 100)]
+    public void PlatformCommission_NetPayout_RoundsCommissionToCents(decimal revenue, decimal percentage, decimal expected)
+    {
+        Assert.Equal(expected, PlatformCommissionOptions.NetPayout(revenue, percentage));
     }
 
     /// <summary>

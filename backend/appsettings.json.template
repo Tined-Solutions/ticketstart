@@ -41,5 +41,8 @@
   },
   "ServiceFee": {
     "Percentage": 15
+  },
+  "PlatformCommission": {
+    "Percentage": 5
   }
 }
