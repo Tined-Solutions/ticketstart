@@ -129,7 +129,7 @@ public class UploadsControllerTests
     }
 
     [Fact]
-    public async Task UploadEventImage_InvalidMimeVariantJpg_Returns400_NoObjectCreated()
+    public async Task UploadEventImage_JpgMimeVariant_Returns200_StoredAsJpeg()
     {
         using var factory = new UploadsApiFactory();
         var organizerId = factory.SeedOrganizer();
@@ -139,8 +139,33 @@ public class UploadsControllerTests
 
         using var content = new MultipartFormDataContent();
         var file = new ByteArrayContent(new byte[] { 1, 2, 3 });
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpg"); // variant of image/jpeg — rejected
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpg"); // non-standard JPG alias some clients send
         content.Add(file, "image", "photo.jpg");
+
+        var response = await client.PostAsync("/api/uploads/event-image", content);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        factory.R2Mock.Verify(x => x.PutObjectAsync(
+            It.IsAny<string>(),
+            It.Is<string>(key => key.EndsWith(".jpg")),
+            It.IsAny<Stream>(),
+            "image/jpeg",
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UploadEventImage_NonImageMime_Returns400_NoObjectCreated()
+    {
+        using var factory = new UploadsApiFactory();
+        var organizerId = factory.SeedOrganizer();
+        var cookie = await factory.LoginAndGetCookieAsync(organizerId);
+        using var client = factory.CreateClientWithCookie(cookie);
+        client.DefaultRequestHeaders.Add("X-CSRF-PROTECT", "1");
+
+        using var content = new MultipartFormDataContent();
+        var file = new ByteArrayContent(new byte[] { 1, 2, 3 });
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/gif");
+        content.Add(file, "image", "anim.gif");
 
         var response = await client.PostAsync("/api/uploads/event-image", content);
 

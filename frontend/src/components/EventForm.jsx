@@ -362,7 +362,7 @@ export default function EventForm({
     }
   }
 
-  // Image selection comes pre-validated from the dropzone (JPEG/PNG/WebP,
+  // Image selection comes pre-validated from the dropzone (JPG/PNG/WebP,
   // 5 MB max) — no manual type/size checks needed here.
   function handleImageSelect(file) {
     if (!file) {

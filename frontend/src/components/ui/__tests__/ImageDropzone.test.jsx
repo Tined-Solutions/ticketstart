@@ -103,6 +103,26 @@ describe('ImageDropzone — dimension validation (16:9, ≥1920×1080)', () => {
     expect(props.onSelect).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['event.jpg', 'image/jpeg'],
+    ['event.jpeg', 'image/jpeg'],
+    ['event.jpg', 'image/jpg'],
+    ['event.JPG', 'image/pjpeg'],
+  ])('accepts a conforming JPG (%s reported as %s)', async (name, type) => {
+    mockReadImageDimensions.mockResolvedValue({ width: 1920, height: 1080 })
+    const props = renderDropzone()
+
+    await selectFile(makeFile(name, type))
+
+    await waitFor(() => expect(props.onSelect).toHaveBeenCalledTimes(1))
+    expect(props.onReject).not.toHaveBeenCalled()
+  })
+
+  it('shows JPG among the accepted formats', () => {
+    renderDropzone()
+    expect(screen.getByText(/Formatos: JPG, PNG o WebP/)).toBeInTheDocument()
+  })
+
   it('does not read dimensions for a file rejected by type', async () => {
     const props = renderDropzone()
 
@@ -110,7 +130,7 @@ describe('ImageDropzone — dimension validation (16:9, ≥1920×1080)', () => {
 
     await waitFor(() =>
       expect(props.onReject).toHaveBeenCalledWith(
-        'Formato de imagen no valido. Use JPEG, PNG o WebP.'
+        'Formato de imagen no valido. Use JPG, PNG o WebP.'
       )
     )
     expect(mockReadImageDimensions).not.toHaveBeenCalled()
