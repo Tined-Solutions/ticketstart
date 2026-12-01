@@ -950,6 +950,10 @@ public class EventService : IEventService
     {
         _logger.LogInformation("Uploading event image: {FileName}, ContentType: {ContentType}", fileName, contentType);
 
+        // Some browsers/OSes report JPG files with non-standard MIME aliases;
+        // store them under the canonical image/jpeg type.
+        contentType = NormalizeImageContentType(contentType);
+
         // Validate content type
         if (string.IsNullOrWhiteSpace(contentType) || !AllowedImageTypes.Contains(contentType.ToLowerInvariant()))
         {
@@ -1071,6 +1075,16 @@ public class EventService : IEventService
             _logger.LogError(ex, "Unexpected error while deleting image from R2");
             return false;
         }
+    }
+
+    /// <summary>
+    /// Maps JPG MIME aliases (image/jpg, image/pjpeg) to the canonical image/jpeg.
+    /// Any other value is returned unchanged for the allow-list check.
+    /// </summary>
+    private static string NormalizeImageContentType(string contentType)
+    {
+        var normalized = contentType?.Trim().ToLowerInvariant() ?? string.Empty;
+        return normalized is "image/jpg" or "image/pjpeg" ? "image/jpeg" : contentType ?? string.Empty;
     }
 
     /// <summary>
