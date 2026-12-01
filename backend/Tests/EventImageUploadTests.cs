@@ -83,6 +83,26 @@ public class EventImageUploadTests : IDisposable
         _s3ClientMock.Verify(x => x.PutObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData("image/jpg")]
+    [InlineData("image/pjpeg")]
+    [InlineData("IMAGE/JPG")]
+    public async Task UploadEventImageAsync_WithJpegAliasContentType_StoresAsJpeg(string contentType)
+    {
+        // Some browsers/OSes report JPG files with non-standard MIME aliases.
+        var imageStream = new MemoryStream(new byte[1024]);
+        string? storedContentType = null;
+        _s3ClientMock
+            .Setup(x => x.PutObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, Stream, string, CancellationToken>((_, _, _, ct, _) => storedContentType = ct)
+            .Returns(Task.CompletedTask);
+
+        var result = await _eventService.UploadEventImageAsync(imageStream, "photo.jpg", contentType);
+
+        Assert.EndsWith(".jpg", result);
+        Assert.Equal("image/jpeg", storedContentType);
+    }
+
     [Fact]
     public async Task UploadEventImageAsync_WithValidPngImage_UploadsSuccessfully()
     {

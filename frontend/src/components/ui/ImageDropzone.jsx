@@ -3,7 +3,15 @@ import { useDropzone } from 'react-dropzone'
 import { Image as ImageIcon, ImagePlus, X } from 'lucide-react'
 import { readImageDimensions } from '../../lib/readImageDimensions.js'
 
-const ACCEPT = { 'image/jpeg': [], 'image/png': [], 'image/webp': [] }
+// JPG files are matched by extension too: some browsers/OSes report them with
+// non-standard MIME aliases (image/jpg, image/pjpeg). The backend accepts those.
+const ACCEPT = {
+  'image/jpeg': ['.jpg', '.jpeg', '.jfif'],
+  'image/jpg': [],
+  'image/pjpeg': [],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+}
 const MAX_SIZE = 5 * 1024 * 1024
 
 // Standard event image: 16:9, 1920×1080 or larger. The ratio tolerance
@@ -18,7 +26,7 @@ const MIN_HEIGHT = 1080
  *
  * Headless logic comes from react-dropzone; every visual is a repo token so
  * it matches the TicketStart brand. Validation mirrors the event form rules
- * (JPEG/PNG/WebP, 5 MB max) and additionally enforces the standard event
+ * (JPG/PNG/WebP, 5 MB max) and additionally enforces the standard event
  * image format (16:9, ≥1920×1080). Rejections are reported through `onReject`
  * and the parent surfaces them inline here via the `error` prop.
  */
@@ -37,7 +45,7 @@ export default function ImageDropzone({
         onReject?.(
           code === 'file-too-large'
             ? 'La imagen no debe superar los 5 MB.'
-            : 'Formato de imagen no valido. Use JPEG, PNG o WebP.'
+            : 'Formato de imagen no valido. Use JPG, PNG o WebP.'
         )
         return
       }
@@ -142,7 +150,7 @@ export default function ImageDropzone({
                   : 'Arrastrá la imagen acá o tocá para elegir'}
             </p>
             <p id="eventImage-hint" className="mt-1 text-[13px] text-text-2">
-              Formatos: JPEG, PNG o WebP. Máximo 5 MB.
+              Formatos: JPG, PNG o WebP. Máximo 5 MB.
               <br />
               Proporción: 16:9 (1920×1080 o mayor).
             </p>
