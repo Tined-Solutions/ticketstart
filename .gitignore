@@ -41,3 +41,6 @@ ticketstart-brand-decisions.md
 
 # k6 load-test raw results (large CSV/JSON time series)
 loadtests/results/
+
+# Internal ODD task logbooks (local only)
+odd/
