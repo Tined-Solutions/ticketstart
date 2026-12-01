@@ -85,7 +85,7 @@ export default function EventSummaryTicket({
       {/* Service fee disclosure — the total above already includes it */}
       {serviceFee > 0 && (
         <p className="px-4 pb-3 text-right text-xs text-text-2">
-          Incluye cargo por servicio de {formatCurrency(serviceFee)}
+          Cargo por servicio de {formatCurrency(serviceFee)}
         </p>
       )}
 

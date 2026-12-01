@@ -174,9 +174,8 @@ export default function EventDetail() {
   const subtotal = selectedTicketType ? selectedQuantity * (selectedTicketType.price || 0) : 0
   const serviceFee = isFeeReady ? calculateServiceFee(subtotal, serviceFeePercentage) : null
   const totalPrice = subtotal + (serviceFee ?? 0)
-  const feeLabel = isFeeReady
-    ? `Cargo por servicio (${serviceFeePercentage.toLocaleString('es-AR')}%)`
-    : 'Cargo por servicio'
+  // Buyers see only the fee amount; the percentage is never shown.
+  const feeLabel = 'Cargo por servicio'
 
   const handleReserve = () => {
     if (!selectedTicketType || selectedQuantity === 0 || !isFeeReady) return
