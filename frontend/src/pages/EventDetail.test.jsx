@@ -233,7 +233,9 @@ describe('EventDetail', () => {
     const summary = screen.getByRole('region', { name: /resumen de compra/i })
     expect(within(summary).getByText('Subtotal')).toBeInTheDocument()
     expect(within(summary).getByText(/\$\s*30\.000/)).toBeInTheDocument()
-    expect(within(summary).getByText('Cargo por servicio (10%)')).toBeInTheDocument()
+    // Buyers see only the fee amount, never the percentage.
+    expect(within(summary).getByText('Cargo por servicio')).toBeInTheDocument()
+    expect(within(summary).queryByText(/%/)).not.toBeInTheDocument()
     expect(within(summary).getByText(/\$\s*3\.000/)).toBeInTheDocument()
     expect(within(summary).getByText('Total')).toBeInTheDocument()
     expect(within(summary).getByText(/\$\s*33\.000/)).toBeInTheDocument()

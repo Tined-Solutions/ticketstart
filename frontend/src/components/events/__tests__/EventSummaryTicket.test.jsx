@@ -22,7 +22,8 @@ describe('EventSummaryTicket', () => {
     )
 
     expect(screen.getByText(/\$\s*33\.000/)).toBeInTheDocument()
-    expect(screen.getByText(/incluye cargo por servicio de \$\s*3\.000/i)).toBeInTheDocument()
+    expect(screen.getByText(/^cargo por servicio de \$\s*3\.000$/i)).toBeInTheDocument()
+    expect(screen.queryByText(/incluye/i)).not.toBeInTheDocument()
   })
 
   it('omits the fee line when no service fee is known', () => {
