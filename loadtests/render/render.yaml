@@ -66,3 +66,25 @@ services:
         generateValue: true
       - key: QRCode__HmacSecretKey
         generateValue: true
+
+  # Same clone, but wired to Supabase through the transaction-mode pooler
+  # (port 6543). The full connection string is supplied once at approval time.
+  - type: web
+    name: ticketstart-supabase-tx
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: staging
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: Jwt__SecretKey
+        generateValue: true
+      - key: Reservation__TokenSecretKey
+        generateValue: true
+      - key: QRCode__HmacSecretKey
+        generateValue: true
