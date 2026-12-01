@@ -38,3 +38,6 @@ skills/
 AGENTS.md
 ticketstart-brand-decisions.md
 .mcp.json
+
+# k6 load-test raw results (large CSV/JSON time series)
+loadtests/results/

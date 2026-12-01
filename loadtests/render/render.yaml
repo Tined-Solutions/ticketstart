@@ -1,0 +1,90 @@
+# Temporary benchmark: the staging backend code running against Render Postgres
+# instead of Supabase, to compare both with the same k6 scripts.
+# Both services use the free plan in the same region as staging (virginia).
+# The database `k6-loadtest-db` (free) already exists in the workspace and is
+# NOT managed by this Blueprint. Delete everything after the benchmark.
+services:
+  # Copies the public schema + data from Supabase into the Render database.
+  - type: web
+    name: k6-db-loader
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: chore/k6-load-tests
+    rootDir: loadtests/render
+    dockerfilePath: ./Dockerfile
+    autoDeployTrigger: "off"
+    envVars:
+      - key: TARGET_URL
+        fromDatabase:
+          name: k6-loadtest-db
+          property: connectionString
+      - key: SOURCE_URL
+        sync: false
+
+  # Clone of the staging backend (same branch, Dockerfile and plan) wired to
+  # Render Postgres over the private network. Fake/placeholder secrets only:
+  # it cannot send email (Brevo placeholder) or charge (Mercado Pago placeholder).
+  - type: web
+    name: ticketstart-renderdb
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: staging
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    # Render keeps quotes literally when splitting dockerCommand, so the start
+    # script is passed base64-encoded (no spaces or quotes). Decoded, it builds
+    # ConnectionStrings__DefaultConnection from DB_* and execs the API.
+    dockerCommand: sh -c echo${IFS}ZXhwb3J0IENvbm5lY3Rpb25TdHJpbmdzX19EZWZhdWx0Q29ubmVjdGlvbj0iSG9zdD0kREJfSE9TVDtQb3J0PSREQl9QT1JUO0RhdGFiYXNlPSREQl9OQU1FO1VzZXJuYW1lPSREQl9VU0VSO1Bhc3N3b3JkPSREQl9QQVNTV09SRDtNYXhpbXVtIFBvb2wgU2l6ZT01MDtUaW1lb3V0PTE1IjsgZXhlYyBkb3RuZXQgVGlja2V0ZXJhT25saW5lLkFwaS5kbGwgLS11cmxzIGh0dHA6Ly8wLjAuMC4wOiR7UE9SVDotMTAwMDB9|base64${IFS}-d|sh
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: k6-loadtest-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: k6-loadtest-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: k6-loadtest-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: k6-loadtest-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: k6-loadtest-db
+          property: password
+      - key: Jwt__SecretKey
+        generateValue: true
+      - key: Reservation__TokenSecretKey
+        generateValue: true
+      - key: QRCode__HmacSecretKey
+        generateValue: true
+
+  # Same clone, but wired to Supabase through the transaction-mode pooler
+  # (port 6543). The full connection string is supplied once at approval time.
+  - type: web
+    name: ticketstart-supabase-tx
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: staging
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: Jwt__SecretKey
+        generateValue: true
+      - key: Reservation__TokenSecretKey
+        generateValue: true
+      - key: QRCode__HmacSecretKey
+        generateValue: true
